@@ -35,22 +35,22 @@
 class FluidSolver:
     def __init__(self, res=256):
         self.res = res
-        # 共用資料場（組員 2 讀取 density 畫圖、讀取 velocity 算魚群阻力）
+        # 統一約定：field[i, j] 的 i=水平x, j=垂直y，原點在左下角
+        # 速度單位：網格格數/秒
         self.velocity = ti.Vector.field(2, dtype=ti.f32, shape=(res, res))
-        self.density = ti.field(dtype=ti.f32, shape=(res, res))
-        self.vorticity = ti.field(dtype=ti.f32, shape=(res, res))
-        self.ext_force = ti.Vector.field(2, dtype=ti.f32, shape=(res, res))
+        self.density = ti.field(dtype=ti.f32, shape=(res, res))      # 維持 [0.0, 1.0]
+        self.vorticity = ti.field(dtype=ti.f32, shape=(res, res))    # 供 false-color 延伸讀取
+        self.ext_force = ti.Vector.field(2, dtype=ti.f32, shape=(res, res)) # step() 結束自動歸零
 
-    # 組員 2 在滑鼠拖曳時呼叫
-    def add_interaction(self, pos_x, pos_y, vel_x, vel_y, dye_amount): ...
+    # pos_x, pos_y 統一使用正規化 [0.0, 1.0]（直接對應 window.get_cursor_pos()）
+    def add_interaction(self, pos_x, pos_y, vel_x, vel_y, dye_amount, radius=0.04): ...
 
-    # 組員 2 透過 UI slider 即時調整參數
-    def set_params(self, dt, vorticity_eps, viscosity): ...
+    # 多預留 buoyancy 與 emitter_on，方便 Stage 1 與後續 Boids 模式調參
+    def set_params(self, dt=0.016, vorticity_eps=2.0, viscosity=0.0001, buoyancy=1.0, emitter_on=True): ...
 
-    # 主迴圈每幀呼叫一次（執行外力 -> Vorticity -> Diffusion -> Advection -> Projection）
+    # 外力/浮力 -> Vorticity -> Diffuse -> Advect(速度) -> Project -> Advect(密度)
     def step(self): ...
 
-    # 組員 2 按下 Reset 按鈕時呼叫
     def reset(self): ...
 ```
 
