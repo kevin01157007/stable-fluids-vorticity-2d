@@ -1,7 +1,5 @@
 import math
-
-import matplotlib.pyplot as plt
-from matplotlib.animation import FFMpegWriter, FuncAnimation
+import time
 
 '''
 Stan's stable fluid
@@ -11,13 +9,11 @@ r = 1.0             # fluid density (/rho) - it always remains constant since it
 visc = .0001        # viscosity - the higher the viscosity it becomes hard for the water to flow
 f = 0               # external force => 0i + 0j
 
-t = 0;              # start time
-d = 1;              # time delta
-total_time = 200    # total simulation runtime (in secs)
+t = 0               # start time
+d = 1               # time delta
+benchmark_seconds = 5
 
 p = [[0.0 for _ in range(n)] for _ in range(n)]             # dynamic pressure being applied
-speed = [[(0.0, 0.0) for _ in range(n)] for _ in range(n)]  # speed being updated dynamically
-density = [[0.0 for _ in range(n)] for _ in range(n)]       # density to show how dense a section is while water is moving
 
 '''
 Boundary conditions
@@ -236,55 +232,31 @@ def update_speed(speed, t, d):
     return speed, t + d
 
 '''
-runs the simulation using the density matrix
-handles coloring and all that itself
-use plt.show() if you just wanna see the fluid move
-use animation.save() if you wanna store it as mp4
-your choice choose one
+Runs the simulation steps without rendering or writing an animation.
 '''
-def run_sim(speed, density):
-    steps = round(total_time / d)
+def benchmark_grid(grid_size, duration=benchmark_seconds):
+    global n, p
 
-    fig, ax = plt.subplots(figsize=(6,6))
-    fig.patch.set_facecolor("black")
-    ax.set_facecolor("black")
-    ax.set_title("Navier Stokes - Density")
+    n = grid_size
+    p = [[0.0 for _ in range(n)] for _ in range(n)]
+    speed = [[(0.0, 0.0) for _ in range(n)] for _ in range(n)]
+    density = [[0.0 for _ in range(n)] for _ in range(n)]
+    simulation_time = 0
+    frames = 0
+    start = time.perf_counter()
 
-    img = ax.imshow(density, cmap='inferno', interpolation='bilinear', origin='upper', vmin=0, vmax=100)
-    time_text = ax.text(
-        0.02,
-        0.95,
-        "",
-        transform = ax.transAxes
+    while time.perf_counter() - start < duration:
+        frame_time = simulation_time
+        speed, simulation_time = update_speed(speed, simulation_time, d)
+        density = update_density(density, speed, 0.001, frame_time)
+        frames += 1
+
+    elapsed = time.perf_counter() - start
+    print(
+        f"{grid_size}x{grid_size}: {frames} frames in {elapsed:.2f}s "
+        f"({frames / elapsed:.2f} CPU FPS)"
     )
-
-    def animate(frame):
-        nonlocal speed, density
-
-        current_time = frame * d
-
-        speed, _ = update_speed(speed, current_time, d)
-        density = update_density(density, speed, 0.001, current_time)
-
-        img.set_data(density)
-        time_text.set_text(f"t = {current_time + d:.2f}")
-
-        return img, time_text
-    
-    animation = FuncAnimation(
-        fig,
-        animate,
-        frames=steps,
-        interval=50,
-        blit=False,
-        repeat=False
-    )
-
-    if FFMpegWriter.isAvailable():
-        animation.save("fluid_simulation.mp4", writer="ffmpeg", fps=20)
-    else:
-        animation.save("fluid_simulation.gif", writer="pillow", fps=20)
-    # plt.show()
 
 if __name__ == "__main__":
-    run_sim(speed, density)
+    for grid_size in (48, 256):
+        benchmark_grid(grid_size)
